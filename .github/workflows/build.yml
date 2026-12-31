@@ -1,0 +1,64 @@
+name: build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+
+      - name: Build host (x86_64-unknown-linux-gnu)
+        run: cargo build --release --locked
+
+      - name: Build router static binary (aarch64-unknown-linux-musl)
+        run: cargo build --release --locked --target aarch64-unknown-linux-musl
+
+      - name: Verify artifacts
+        run: |
+          set -eux
+          HOST=target/release/bcm685xx-factory
+          ROUTER=target/aarch64-unknown-linux-musl/release/bcm685xx-factory
+          file "$HOST" "$ROUTER"
+          ls -l "$HOST" "$ROUTER"
+          readelf -h "$ROUTER" | grep -E 'Class|Machine|Type'
+          if readelf -l "$ROUTER" | grep -q INTERP; then echo 'ERROR: router binary is dynamically linked'; exit 1; fi
+          "$HOST" --help
+
+      - name: Upload router aarch64 static binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: bcm685xx-factory-aarch64-unknown-linux-musl
+          path: target/aarch64-unknown-linux-musl/release/bcm685xx-factory
+          if-no-files-found: error
+
+      - name: Upload host x86_64 binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: bcm685xx-factory-x86_64-unknown-linux-gnu
+          path: target/release/bcm685xx-factory
+          if-no-files-found: error
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run tests
+        run: cargo test --locked
