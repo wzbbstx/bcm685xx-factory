@@ -52,6 +52,36 @@ jobs:
           path: target/release/bcm685xx-factory
           if-no-files-found: error
 
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Windows binary (x86_64-pc-windows-msvc)
+        run: cargo build --release --locked
+
+      - name: Run tests
+        run: cargo test --locked
+
+      - name: Verify artifact
+        shell: pwsh
+        run: |
+          $exe = "target\release\bcm685xx-factory.exe"
+          if (-not (Test-Path $exe)) { throw "missing $exe" }
+          & $exe --version
+          & $exe --help | Select-Object -First 5
+          Get-Item $exe | Select-Object Name, Length
+
+      - name: Upload Windows binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: bcm685xx-factory-x86_64-pc-windows-msvc
+          path: target/release/bcm685xx-factory.exe
+          if-no-files-found: error
+
   test:
     runs-on: ubuntu-latest
     steps:
