@@ -34,6 +34,8 @@ USAGE:\n\
                            [--oem-factory <mtd4.bin>] [--factory-conf <file>]\n\
                            [--bob <ubifs|dir>] [--data <ubifs|dir>] [--ubi-image <mtd-image.bin>]\n\
                            [--nand-dump <256MiB.bin>] [--mac <MAC>] -o <factory.bin>\n\
+    (HG5382A3 --nand-dump also slices the stock UBI1 `ipg` partition and packs its\n\
+     `data` volume, so `scratchpad` is included automatically while UBI1 is intact.)\n\
     bcm685xx-factory dump  [--board <tewa-1108v|fiberhome-hg5382a3>] [--loader <file>]\n\
                            [--oem-factory <mtd4.bin>] [--factory-conf <file>]\n\
                            [--bob <ubifs|dir>] [--data <ubifs|dir>] [--ubi-image <mtd-image.bin>]\n\
@@ -105,6 +107,81 @@ fn is_g3000t_mode(args: &[String]) -> Result<bool, String> {
     }))
 }
 
+/// Parse a `mtdparts` partition size/count token (`2048`, `0x800`, `2M`, `512K`...).
+fn parse_mtd_size(tok: &str) -> Option<usize> {
+    let s = tok.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let (num, mult) = match s.chars().last()? {
+        'k' | 'K' => (&s[..s.len() - 1], 1024usize),
+        'm' | 'M' => (&s[..s.len() - 1], 1024 * 1024),
+        'g' | 'G' => (&s[..s.len() - 1], 1024 * 1024 * 1024),
+        _ => (s, 1),
+    };
+    let v = match num.strip_prefix("0x").or_else(|| num.strip_prefix("0X")) {
+        Some(hex) => usize::from_str_radix(hex, 16).ok()?,
+        None => num.parse::<usize>().ok()?,
+    };
+    v.checked_mul(mult)
+}
+
+/// Look up a partition by name in a `mtdparts` value such as
+/// `brcmnand.0:2097152(loader),171966464@2097152(image),91226112@174063616(ipg),...`.
+/// Returns `(offset, size)`.
+fn mtdparts_lookup(mtdparts: &str, want: &str) -> Option<(usize, usize)> {
+    let body = match mtdparts.split_once(':') {
+        Some((prefix, rest)) if !prefix.contains('(') => rest,
+        _ => mtdparts,
+    };
+    let mut cursor = 0usize;
+    for part in body.split(',') {
+        let open = part.find('(')?;
+        let close = part.find(')')?;
+        let name = &part[open + 1..close];
+        let spec = &part[..open];
+        let (size_s, off_s) = match spec.split_once('@') {
+            Some((sz, off)) => (sz, Some(off)),
+            None => (spec, None),
+        };
+        let size = parse_mtd_size(size_s)?;
+        let off = match off_s {
+            Some(o) => parse_mtd_size(o)?,
+            None => cursor,
+        };
+        cursor = off.checked_add(size)?;
+        if name == want {
+            return Some((off, size));
+        }
+    }
+    None
+}
+
+/// Extract all files of the UBI `data` volume from a raw `ipg`/UBI partition slice and merge
+/// them into `data_files` (never overwriting already-collected entries). Silently ignores
+/// slices that are not (or no longer) a valid UBI image, e.g. erased stock UBI1.
+fn import_ubi_data_volume(slice: &[u8], data_files: &mut BTreeMap<String, Vec<u8>>) -> bool {
+    if !slice.starts_with(b"UBI#") {
+        return false;
+    }
+    let ubi = match parse_ubi_image(slice) {
+        Ok(u) => u,
+        Err(_) => return false,
+    };
+    let data = match ubi.volume_bytes("data") {
+        Some(d) => d,
+        None => return false,
+    };
+    let files = match parse_ubifs(data) {
+        Ok(f) => f,
+        Err(_) => return false,
+    };
+    for (k, v) in files {
+        data_files.entry(k).or_insert(v);
+    }
+    true
+}
+
 struct OfflineInputs {
     env: BTreeMap<String, String>,
     bob_files: BTreeMap<String, Vec<u8>>,
@@ -139,7 +216,8 @@ fn load_bcm6856_offline_inputs(args: &[String]) -> Result<OfflineInputs, String>
     let mut bob_files = BTreeMap::new();
     let mut data_files = BTreeMap::new();
 
-    // 1. Optional full 256 MiB FiberHome HG5382A3 NAND dump (slices loader @ 0 + JFFS2 factory @ 0xfd00000)
+    // 1. Optional full 256 MiB FiberHome HG5382A3 NAND dump (slices loader @ 0 + JFFS2 factory @ 0xfd00000
+    //    + UBI `ipg` -> `data` volume when the stock UBI1 partition is still present)
     if let Some(np) = nand_dump_path {
         let raw = fs::read(&np).map_err(|e| format!("Failed reading {np}: {e}"))?;
         if raw.len() < HG5382A3_FACTORY_OFFSET + HG5382A3_FACTORY_SIZE {
@@ -153,6 +231,15 @@ fn load_bcm6856_offline_inputs(args: &[String]) -> Result<OfflineInputs, String>
         let fac_slice = &raw[HG5382A3_FACTORY_OFFSET..HG5382A3_FACTORY_OFFSET + HG5382A3_FACTORY_SIZE];
         import_oem_factory_jffs2(fac_slice, &mut env, &mut bob_files, &mut data_files)
             .map_err(|e| format!("{np} (factory JFFS2): {e}"))?;
+        // 1b. Stock UBI1 `ipg` partition (holds the `data` volume with `scratchpad` and other
+        //     hardware blobs) is still inside the dump as long as it was not erased yet.
+        if let Some((off, size)) = env
+            .get("mtdparts")
+            .and_then(|m| mtdparts_lookup(m, "ipg"))
+            .filter(|(off, size)| off.checked_add(*size).map_or(false, |end| end <= raw.len()))
+        {
+            import_ubi_data_volume(&raw[off..off + size], &mut data_files);
+        }
     }
 
     // 2. Explicit loader uEnv (base hardware strings)
