@@ -1,3 +1,6 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+> 🌐 Language: **English** | [简体中文](README.zh-CN.md)
+
 # bcm685xx-factory
 
 Pure-source Rust factory partition backup, extractor, generator, and validator for **Broadcom BCM685xx** optical gateways running OpenWrt / ImmortalWrt:
@@ -16,35 +19,35 @@ Zero external runtime dependencies: includes built-in pure-Rust parsers for Broa
 
 Designed for a 64 KiB static UBI volume (`factory`, 1 PEB) and standard Linux `nvmem-layout` (`compatible = "fixed-layout"` — see [`dts/bcm685xx-factory-nvmem.dtsi`](dts/bcm685xx-factory-nvmem.dtsi)). Unused bytes are filled with `0xFF`.
 
-| Offset | Size | Field | TEWA-1108V Source | Sony NSD-G3000T Source |
-| :--- | :--- | :--- | :--- | :--- |
-| `0x0000` | 256 B | Header (`magic`, `version=1`, `size=65536`, `payload_crc32`, `header_crc32`, `flags`, blob lengths, Unix timestamp, generator tag) | Auto-generated | Auto-generated |
-| `0x1000` | 6 B | `BASE_MAC` (raw 6 B `mac-base`) | `loader` uEnv `ethaddr` | `protect/mac_addr` / `mtd0` NVRAM |
-| `0x1008` | 4 B | `MAC_COUNT` (LE `u32`) | `loader` uEnv `nummacaddrs` (default 10) | `mtd0` NVRAM `ulNumMacAddrs` (default 11) |
-| `0x1010` | 6 B | `EPON_MAC` (raw 6 B `mac-base`) | `loader` uEnv `ethaddr` | `protect/mac_addr` / `mtd0` NVRAM |
-| `0x1020` | 16 B | `GPON_SN` (ASCII) | `loader` uEnv `gponsn` | `protect/gpon_sn` |
-| `0x1030` | 32 B | `DEVICE_SN` (ASCII) | `loader` uEnv `tyNASN` | `protect/pcba_sn` / `mtd13` `pcbasn` |
-| `0x1050` | 32 B | `DEVICE_SN_EXT` (ASCII) | `loader` uEnv `tyNASNE` | — |
-| `0x1070` | 32 B | `BOARD_ID` (ASCII) | `loader` uEnv `boardid` | `mtd0` NVRAM `szBoardId` (`968580XREF`) |
-| `0x1090` | 16 B | `DEVICE_MODEL` (ASCII) | `loader` uEnv `tyDeviceType` | `NSD-G3000T` |
-| `0x10A0` | 16 B | `TY_BOARD` (ASCII) | `loader` uEnv `tyBoard` | — |
-| `0x10B0` | 16 B | `OUI` (ASCII) | `loader` uEnv `tymanufacturerOUI` | — |
-| `0x10C0` | 16 B | `SERIAL_HEAD` (ASCII) | `loader` uEnv `tySerialNumHead` | — |
-| `0x10D0` | 16 B | `PON_TYPE` (ASCII) | `loader` uEnv `tyPONType` | `scratchpad` `RdpaWanType` (`XGS`) |
-| `0x10E0` | 16 B | `BOB_TYPE` (ASCII) | `loader` uEnv `tyBobType` | — |
-| `0x10F0` | 32 B | `VOICE_BOARD` (ASCII) | `loader` uEnv `voiceboardid` | — |
-| `0x1110` | 16 B | `MCB` (ASCII) | `loader` uEnv `MCB` | — |
-| `0x1120` | 16 B | `MFG_DATE` (ASCII) | `data/manufacture_data` | — |
-| `0x1130` | 16 B | `BOB_CHIPTYPE` (ASCII) | `bob/chiptype` | — |
-| `0x1140` | 16 B | `BOB_BOSATYPE` (ASCII) | `bob/bosatype` | — |
-| `0x1150` | 32 B | `BOB_FCSN` (ASCII) | `bob/fcsn` | — |
-| `0x1170` | 16 B | `TY_LOCATION` (ASCII) | `loader` uEnv `tyLocation` | — |
-| `0x1180` | 32 B | `PLL_PPM_ADJ` (ASCII, `FLAG_PLL_PPM_ADJ = 1 << 8`) | — (`0xFF`) | `protect/pll_ppm_adj` |
-| `0x2000` | 8 KiB | `BOSA_CAL` (optical calibration LUT) | `bob/GN2XL95_datas` | — |
-| `0x4000` | 8 KiB | `BOSA_CAL_BAK` (backup LUT) | `bob/GN2XL95_datas_backup` | — |
-| `0x6000` | 8 KiB | `SCRATCHPAD` | `data/scratchpad` | `protect/scratchpad` |
-| `0x8000` | 4 KiB | `LICENSE_A` | `data/licenses/licenseA*` | — |
-| `0x9000` | 4 KiB | `LICENSE_B` | `data/licenses/licenseB*` | — |
+| Offset | Size | Field | TEWA-1108V Source | FiberHome HG5382A3 Source | Sony NSD-G3000T Source |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `0x0000` | 256 B | Header (`magic`, `version=1`, `size=65536`, `payload_crc32`, `header_crc32`, `flags`, blob lengths, Unix timestamp, generator tag) | Auto-generated | Auto-generated | Auto-generated |
+| `0x1000` | 6 B | `BASE_MAC` (raw 6 B `mac-base`) | `loader` uEnv `ethaddr` | JFFS2 `factory_conf` (placeholder MAC ignored) | `protect/mac_addr` / `mtd0` NVRAM |
+| `0x1008` | 4 B | `MAC_COUNT` (LE `u32`) | `loader` uEnv `nummacaddrs` (default 10) | `factory_conf` `macnum` | `mtd0` NVRAM `ulNumMacAddrs` (default 11) |
+| `0x1010` | 6 B | `EPON_MAC` (raw 6 B `mac-base`) | `loader` uEnv `ethaddr` | JFFS2 `factory_conf` | `protect/mac_addr` / `mtd0` NVRAM |
+| `0x1020` | 16 B | `GPON_SN` (ASCII) | `loader` uEnv `gponsn` | `factory_conf` / `loader` | `protect/gpon_sn` |
+| `0x1030` | 32 B | `DEVICE_SN` (ASCII) | `loader` uEnv `tyNASN` | `factory_conf` device SN | `protect/pcba_sn` / `mtd13` `pcbasn` |
+| `0x1050` | 32 B | `DEVICE_SN_EXT` (ASCII) | `loader` uEnv `tyNASNE` | — | — |
+| `0x1070` | 32 B | `BOARD_ID` (ASCII) | `loader` uEnv `boardid` | `loader` uEnv `boardid` (`968560REF`) | `mtd0` NVRAM `szBoardId` (`968580XREF`) |
+| `0x1090` | 16 B | `DEVICE_MODEL` (ASCII) | `loader` uEnv `tyDeviceType` | `factory_conf` `ProductClass` (`HG5382A3`) | `NSD-G3000T` |
+| `0x10A0` | 16 B | `TY_BOARD` (ASCII) | `loader` uEnv `tyBoard` | — | — |
+| `0x10B0` | 16 B | `OUI` (ASCII) | `loader` uEnv `tymanufacturerOUI` | `factory_conf` `ManufacturerOUI` | — |
+| `0x10C0` | 16 B | `SERIAL_HEAD` (ASCII) | `loader` uEnv `tySerialNumHead` | — | — |
+| `0x10D0` | 16 B | `PON_TYPE` (ASCII) | `loader` uEnv `tyPONType` | `factory_conf` `pon_flag` | `scratchpad` `RdpaWanType` (`XGS`) |
+| `0x10E0` | 16 B | `BOB_TYPE` (ASCII) | `loader` uEnv `tyBobType` | `factory_conf` `transceiver_type` | — |
+| `0x10F0` | 32 B | `VOICE_BOARD` (ASCII) | `loader` uEnv `voiceboardid` | — | — |
+| `0x1110` | 16 B | `MCB` (ASCII) | `loader` uEnv `MCB` | `loader` uEnv `MCB` | — |
+| `0x1120` | 16 B | `MFG_DATE` (ASCII) | `data/manufacture_data` | `factory_conf` `factory_date` | — |
+| `0x1130` | 16 B | `BOB_CHIPTYPE` (ASCII) | `bob/chiptype` | `table` `blob[0x30]` decoded ID (e.g. UX3361) | — |
+| `0x1140` | 16 B | `BOB_BOSATYPE` (ASCII) | `bob/bosatype` | — | — |
+| `0x1150` | 32 B | `BOB_FCSN` (ASCII) | `bob/fcsn` | `factory_conf` `transceiver_serial` | — |
+| `0x1170` | 16 B | `TY_LOCATION` (ASCII) | `loader` uEnv `tyLocation` | — | — |
+| `0x1180` | 32 B | `PLL_PPM_ADJ` (ASCII, `FLAG_PLL_PPM_ADJ = 1 << 8`) | — (`0xFF`) | — (`0xFF`) | `protect/pll_ppm_adj` |
+| `0x2000` | 8 KiB | `BOSA_CAL` (optical calibration LUT) | `bob/GN2XL95_datas` | JFFS2 `table` (`fiberhomebdbob` cal blob) | — |
+| `0x4000` | 8 KiB | `BOSA_CAL_BAK` (backup LUT) | `bob/GN2XL95_datas_backup` | — | — |
+| `0x6000` | 8 KiB | `SCRATCHPAD` | `data/scratchpad` | — | `protect/scratchpad` |
+| `0x8000` | 4 KiB | `LICENSE_A` | `data/licenses/licenseA*` | — | — |
+| `0x9000` | 4 KiB | `LICENSE_B` | `data/licenses/licenseB*` | — | — |
 
 ---
 

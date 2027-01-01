@@ -368,6 +368,10 @@ pub fn apply_factory_conf_to_env(conf_raw: &[u8], env: &mut BTreeMap<String, Str
             "macnum" => Some("nummacaddrs"),
             "ManufacturerOUI" => Some("tymanufacturerOUI"),
             "ProductClass" => Some("tyDeviceType"),
+            "pon_flag" => Some("tyPONType"),
+            "transceiver_type" => Some("tyBobType"),
+            "transceiver_serial" => Some("bob_fcsn"),
+            "factory_date" => Some("manufacture_data"),
             _ => None,
         };
         if let Some(t) = target {

@@ -506,6 +506,8 @@ pub fn build_factory_image(
     if let Some(v) = find_file(bob_files, &["fcsn"], None) {
         let s = bytes_to_ascii_lossy(v);
         put_ascii(&mut img, OFF_BOB_FCSN, 32, Some(&s));
+    } else if let Some(s) = env_get("bob_fcsn") {
+        put_ascii(&mut img, OFF_BOB_FCSN, 32, Some(s));
     }
 
     let gn_cal = find_file(bob_files, &["GN2XL95_datas"], None);
@@ -550,6 +552,8 @@ pub fn build_factory_image(
     if let Some(v) = find_file(data_files, &["manufacture_data"], None) {
         let s = bytes_to_ascii_lossy(v);
         put_ascii(&mut img, OFF_MFG_DATE, 16, Some(&s));
+    } else if let Some(s) = env_get("manufacture_data") {
+        put_ascii(&mut img, OFF_MFG_DATE, 16, Some(s));
     }
 
     let scratchpad_len = put_blob(
